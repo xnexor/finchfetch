@@ -495,6 +495,7 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [showDownloaded, setShowDownloaded] = useState(false)
+  const [noHistoryConfirmed, setNoHistoryConfirmed] = useState(false)
   const [queue, setQueue] = useState<QueueProgress | null>(null)
   const [renderLimit, setRenderLimit] = useState(ROWS_PER_RENDER)
   const scanGeneration = useRef(0)
@@ -900,6 +901,19 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
             {error}
           </p>
         )}
+        {scan.complete && downloaded.length === 0 && newItems.length > 0 && (
+          <label className="flex items-start gap-2 py-2 text-[12.5px] leading-[1.5]">
+            <Checkbox
+              checked={noHistoryConfirmed}
+              onCheckedChange={(checked) => setNoHistoryConfirmed(checked === true)}
+            />
+            <span>
+              No download history was found — neither on this computer nor in Saved Messages. If you
+              downloaded these files before, Download all would download them again. Tick to confirm
+              downloading everything listed.
+            </span>
+          </label>
+        )}
       </div>
       <div className="flex items-center gap-2 border-t-[0.5px] border-border px-5 py-3">
         <Button
@@ -921,7 +935,14 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
         <Button
           type="button"
           variant="outline"
-          disabled={queueing || scanning || !scan.complete || newItems.length === 0 || noNetworks}
+          disabled={
+            queueing ||
+            scanning ||
+            !scan.complete ||
+            newItems.length === 0 ||
+            noNetworks ||
+            (downloaded.length === 0 && !noHistoryConfirmed)
+          }
           onClick={() => void queueDownloads(newItems)}
         >
           <Send data-icon="inline-start" />

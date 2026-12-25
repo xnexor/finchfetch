@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.2
+
+- If the synced ledger document is deleted from Saved Messages, FinchFetch
+  recreates it from the local ledger on the next sign-in or download. When
+  neither a local nor a synced ledger exists, Download all first warns that
+  no download history was found and asks for explicit confirmation, so files
+  are never silently downloaded twice.
+
 ## v1.0.1
 
 - QR sign-in from the first launch: enter your own `api_id`/`api_hash` once,

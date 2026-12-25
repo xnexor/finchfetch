@@ -88,7 +88,6 @@ test('Download all queues every new file once, with no duplicates', async ({ fin
   await prepare(finchfetch, 0, 100)
   await openBrowser(finchfetch)
   await expect(finchfetch.page.getByText('60 new items', { exact: true })).toBeVisible()
-
   await finchfetch.page.getByRole('button', { name: /^Download all 60/ }).click()
 
   // The dialog closes onto the downloads list once everything is queued, and all
@@ -143,4 +142,16 @@ test.describe('stopping a scan', () => {
     await expect(finchfetch.page.getByRole('button', { name: /^Download all/ })).toBeDisabled()
     expect(await finchfetch.all()).toEqual([])
   })
+})
+
+test('no ledger anywhere: Download all warns and waits for confirmation', async ({
+  finchfetch
+}) => {
+  await prepare(finchfetch, 0, 0)
+  await openBrowser(finchfetch)
+  await expect(finchfetch.page.getByText('160 new items', { exact: true })).toBeVisible()
+  await expect(finchfetch.page.getByText(/No download history was found/)).toBeVisible()
+  await expect(finchfetch.page.getByRole('button', { name: /^Download all 160/ })).toBeDisabled()
+  await finchfetch.page.getByRole('checkbox').last().click()
+  await expect(finchfetch.page.getByRole('button', { name: /^Download all 160/ })).toBeEnabled()
 })

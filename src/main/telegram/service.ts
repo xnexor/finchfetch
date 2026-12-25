@@ -1245,7 +1245,8 @@ export class TelegramService implements TelegramServiceApi {
     } else {
       await client.sendFile('me', {
         file,
-        caption: 'FinchFetch download ledger — travels with your account.'
+        caption:
+          'FinchFetch download ledger — please do not delete. It travels with your account so downloads are never repeated.'
       })
     }
   }
