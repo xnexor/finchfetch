@@ -1,0 +1,109 @@
+appId: app.finchfetch.desktop
+productName: FinchFetch
+# Shown in the macOS About window and Finder's Get Info, and in the Windows file properties.
+copyright: Copyright © 2026 FinchFetch contributors; portions © 2026 Anmol Kapil
+afterPack: scripts/check-torrent-package.mjs
+directories:
+  buildResources: build
+files:
+  - '!**/*.map'
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  # koffi ships prebuilds for every OS; it's loaded on Linux (network/deviceBinding.ts) and on
+  # Windows (download/sparseFile.ts).
+  - '!node_modules/koffi/{src,vendor,doc}/**'
+  - '!node_modules/koffi/build/koffi/!(linux_x64|linux_arm64|win32_x64|win32_arm64)/**'
+  # FinchFetch uses TCP peers only. simple-peer is patched to use browser globals instead of loading
+  # the native WebRTC polyfill; don't ship unused host-platform binaries in cross-platform builds.
+  - '!node_modules/node-datachannel/**'
+  - '!node_modules/webrtc-polyfill/**'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+asarUnpack:
+  - resources/**
+win:
+  # No protocols or fileAssociations: the NSIS installer would register FinchFetch as *the* handler for
+  # magnet links and .torrent files, taking them from a torrent client the user already has.
+  # A .torrent can still be opened with FinchFetch through "Open with".
+  executableName: finchfetch
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+nsis:
+  # No ${arch} on purpose: one installer holds both x64 and ARM64.
+  artifactName: ${name}-${version}-setup.${ext}
+  # Assisted installer instead of one-click, so users can choose the install folder (and drive).
+  # One-click always installs to %LOCALAPPDATA%\Programs with no way to change it.
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+mac:
+  # Only the zips go by this name: the dmg has its own (dmg.artifactName).
+  artifactName: ${name}-${version}-${arch}-mac.${ext}
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+    # A plain archive beside the dmg, for people who prefer not to use an installer image.
+    - target: zip
+      arch: [x64, arm64]
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    - NSDownloadsFolderUsageDescription: FinchFetch saves downloaded files to your Downloads folder.
+    # Magnet links, .torrent and .nzb files can be opened with FinchFetch, as one choice among others:
+    # it's never made the default over a client the user already has (LSHandlerRank).
+    # finchfetch:// is FinchFetch's own scheme, so registering it takes nothing from another app.
+    - CFBundleURLTypes:
+        - CFBundleURLName: Magnet link
+          CFBundleURLSchemes: [magnet]
+        - CFBundleURLName: FinchFetch
+          CFBundleURLSchemes: [finchfetch]
+      CFBundleDocumentTypes:
+        - CFBundleTypeName: Torrent
+          CFBundleTypeRole: Viewer
+          LSHandlerRank: Alternate
+          CFBundleTypeExtensions: [torrent]
+          LSItemContentTypes: [org.bittorrent.torrent]
+        - CFBundleTypeName: NZB
+          CFBundleTypeRole: Viewer
+          LSHandlerRank: Alternate
+          CFBundleTypeExtensions: [nzb]
+  # Signed when CSC_LINK/CSC_KEY_PASSWORD are set, and then notarized when APPLE_API_KEY,
+  # APPLE_API_KEY_ID and APPLE_API_ISSUER are (see .github/workflows/release.yml).
+dmg:
+  artifactName: ${name}-${version}-${arch}.${ext}
+linux:
+  target:
+    - target: AppImage
+      arch: [x64, arm64]
+    - target: deb
+      arch: [x64, arm64]
+    - target: rpm
+      arch: [x64, arm64]
+    # Plain archive for distros without FUSE or a native package (AUR packagers, NixOS, etc.):
+    # extract and run ./finchfetch. Doesn't update itself, like the .deb and .rpm.
+    - target: tar.gz
+      arch: [x64, arm64]
+  # Names the .tar.gz, which has no options of its own. The deb and rpm sections below keep
+  # their usual names, since they would otherwise inherit this one.
+  artifactName: ${name}-${version}-${arch}.${ext}
+  maintainer: FinchFetch contributors
+  category: Utility
+  # Offered for magnet links, .torrent and .nzb files ("Open with"), not made their default.
+  mimeTypes:
+    [
+      x-scheme-handler/magnet,
+      application/x-bittorrent,
+      application/x-nzb,
+      x-scheme-handler/finchfetch
+    ]
+appImage:
+  artifactName: ${name}-${version}-${arch}.${ext}
+deb:
+  artifactName: ${name}_${version}_${arch}.${ext}
+rpm:
+  artifactName: ${name}-${version}.${arch}.${ext}
+npmRebuild: false

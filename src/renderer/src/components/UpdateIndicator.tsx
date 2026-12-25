@@ -1,0 +1,128 @@
+import type { UpdateState } from '@shared/types'
+import { CircleAlert, CircleArrowUp } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Button } from './ui/button'
+import { Switch } from './ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
+
+function describe({ status, version, percent, autoUpdate }: UpdateState): string {
+  switch (status) {
+    case 'checking':
+      return 'Checking for updates…'
+    case 'available':
+      return `FinchFetch ${version} is available`
+    case 'downloading':
+      return `Downloading FinchFetch ${version}… ${percent}%`
+    case 'ready':
+      return `FinchFetch ${version} is ready`
+    case 'error':
+      return `Couldn’t install FinchFetch ${version}`
+    default:
+      return autoUpdate ? 'FinchFetch updates automatically' : 'Automatic updates are off'
+  }
+}
+
+function useUpdateState(): UpdateState {
+  const [update, setUpdate] = useState<UpdateState>({ status: 'idle', autoUpdate: false })
+  useEffect(() => {
+    const stop = window.finchFetch.onUpdateState(setUpdate)
+    window.finchFetch.updateState().then(setUpdate, () => {})
+    return stop
+  }, [])
+  return update
+}
+
+const CHIP =
+  'flex h-[26px] min-w-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[6px] border-[0.5px] border-border bg-secondary px-[5px] [-webkit-app-region:no-drag]'
+
+/** Like Claude desktop, but it also shows the download and a failed install: nothing while there's
+ * no update, then progress, then one click to restart. A failed install is reported in place. */
+export function UpdateIndicator(): React.JSX.Element | null {
+  const update = useUpdateState()
+  const { status, percent } = update
+  let chip: React.JSX.Element
+  if (status === 'downloading') {
+    chip = (
+      <span
+        role="progressbar"
+        aria-valuenow={percent ?? 0}
+        aria-valuetext={describe(update)}
+        className={`${CHIP} text-primary`}
+      >
+        {/* pathLength 100 lets the dash be the percent; -rotate-90 starts it at 12 o'clock. */}
+        <svg viewBox="0 0 16 16" className="size-[15px] -rotate-90" aria-hidden>
+          <circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--border)" strokeWidth="1.5" />
+          <circle
+            cx="8"
+            cy="8"
+            r="6.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${percent ?? 0} 100`}
+          />
+        </svg>
+        Downloading update
+      </span>
+    )
+  } else if (status === 'ready') {
+    chip = (
+      <button
+        type="button"
+        onClick={() => void window.finchFetch.restartToUpdate()}
+        className={`${CHIP} text-primary`}
+      >
+        <CircleArrowUp size={15} strokeWidth={1.3} />
+        Restart to update
+      </button>
+    )
+  } else if (status === 'error') {
+    chip = (
+      <span className={`${CHIP} text-[var(--text-secondary)]`}>
+        <CircleAlert size={15} strokeWidth={1.3} />
+        Update failed
+      </span>
+    )
+  } else {
+    return null
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger render={chip} />
+      <TooltipContent>
+        {status === 'downloading'
+          ? `FinchFetch ${update.version} · ${percent}%`
+          : status === 'error'
+            ? describe(update)
+            : describe(update)}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function UpdatesPage(): React.JSX.Element {
+  const update = useUpdateState()
+  return (
+    <div className="grid gap-3">
+      <h2 className="font-semibold">Updates</h2>
+      <label className="flex items-center justify-between gap-3 font-medium">
+        Update automatically
+        <Switch checked={false} disabled onCheckedChange={() => {}} />
+      </label>
+      <p className="text-sm text-muted-foreground">
+        FinchFetch has no automatic updater. It never checks for updates; new versions are installed
+        by hand from a release you choose.
+      </p>
+      {update.status === 'available' && (
+        <Button
+          className="justify-self-start"
+          onClick={() => void window.finchFetch.downloadUpdate()}
+        >
+          Download FinchFetch {update.version}
+        </Button>
+      )}
+    </div>
+  )
+}

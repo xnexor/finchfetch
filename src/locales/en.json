@@ -1,0 +1,38 @@
+{
+  "_meta": {
+    "name": "English"
+  },
+  "settings": {
+    "language": {
+      "title": "Language",
+      "hint": "Applies on Save. Currently covers menus, update dialogs and notifications."
+    }
+  },
+  "notifications": {
+    "downloadCompleteTitle": "Download complete",
+    "downloadCompleteBody": "{{fileName}} has finished downloading. Click to show in folder.",
+    "downloadFailedTitle": "Download failed",
+    "downloadFailedBody": "{{fileName}}: {{reason}}",
+    "downloadRevealFailedTitle": "Couldn't show the download",
+    "downloadRevealFailedBody": "{{fileName}} may have moved or been deleted. Click to open FinchFetch."
+  },
+  "tray": {
+    "open": "Open FinchFetch",
+    "quit": "Quit FinchFetch",
+    "stillDownloadingTitle": "FinchFetch is still downloading",
+    "stillDownloadingBody": "Downloads will continue in the background. Open FinchFetch again, or use its tray icon, to quit."
+  },
+  "updates": {
+    "restartToUpdate": "Restart to Update to {{version}}",
+    "downloading": "Downloading {{version}}…",
+    "download": "Download FinchFetch {{version}}",
+    "getFromWebsite": "Get FinchFetch {{version}} from the Website…",
+    "checking": "Checking for Updates…",
+    "check": "Check for Updates…",
+    "autoUpdate": "Update Automatically",
+    "upToDateTitle": "You’re up to date",
+    "upToDateDetail": "FinchFetch {{version}} is the newest version.",
+    "checkFailedTitle": "Couldn’t check for updates",
+    "checkFailedDetail": "Check your connection and try again."
+  }
+}
