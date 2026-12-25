@@ -30,6 +30,14 @@ active sessions in Telegram's settings if you ever stop using FinchFetch.
 FinchFetch ships with no bundled Telegram credentials: you provide your own
 `api_id`/`api_hash` from my.telegram.org, and they are stored only locally.
 
+So the ledger can travel with your account, FinchFetch also keeps a synced
+copy of it as a document named `finchfetch-ledger-v1.json` in your own Saved
+Messages. It holds your Telegram user id and, per downloaded file, its name,
+Telegram file identity, size and download date — no local paths, no message
+content and no credentials. It is merged on sign-in and updated after each
+finished download. Deleting that document from Saved Messages stops the
+ledger travelling; the local copy remains.
+
 ## Network traffic
 
 FinchFetch connects only to what your downloads need: the servers hosting

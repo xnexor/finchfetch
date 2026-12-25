@@ -203,9 +203,16 @@ export class FakeTelegramService implements TelegramServiceApi {
     })
   }
 
-  async startQrLogin(): Promise<void> {
-    this.push({ signedIn: true, hasOwnKeys: false, userName: 'Fake User' })
+  async startQrLogin(keys?: { apiId: number; apiHash: string }): Promise<void> {
+    this.push({
+      signedIn: true,
+      hasOwnKeys: keys !== undefined,
+      ...(keys ? { apiId: keys.apiId } : {}),
+      userName: 'Fake User'
+    })
   }
+
+  async syncLedger(): Promise<void> {}
 
   async submitCode(_code: string): Promise<void> {}
 

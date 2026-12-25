@@ -26,7 +26,7 @@ import {
 import { initMainI18n, tMain } from './i18n'
 import { refreshUpdateMenus, startUpdater } from './updater'
 import { testKnobs } from './testKnobs'
-import { migrateLegacyUserData } from './userDataMigration'
+import { mergeLegacyLedgerAndProxy, migrateLegacyUserData } from './userDataMigration'
 import type { AppSettings } from '../shared/types'
 import type { DownloadManager } from './download/downloadManager'
 
@@ -51,6 +51,7 @@ if (testKnobs.userDataDir) {
   const userDataDir = join(app.getPath('appData'), 'FinchFetch')
   try {
     migrateLegacyUserData(app.getPath('appData'), userDataDir)
+    mergeLegacyLedgerAndProxy(app.getPath('appData'), userDataDir)
   } catch (error) {
     console.error('[finchfetch] could not migrate legacy app data', error)
   }

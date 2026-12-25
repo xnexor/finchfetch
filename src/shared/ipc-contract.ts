@@ -6,6 +6,7 @@ import type {
   PendingLink,
   ProbeResult,
   StartDownloadRequest,
+  TelegramApiKeys,
   TelegramAuthState,
   TelegramCredentials,
   TelegramDownloadedEntry,
@@ -95,7 +96,7 @@ export interface IpcContract {
   /** Connects with the user's own credentials and sends a login code to `credentials.phone`. */
   telegramStartLogin: { args: [credentials: TelegramCredentials]; result: void }
   /** Starts a QR sign-in: the dialog gets rotating login tokens to render, until scanned. */
-  telegramStartQrLogin: { args: []; result: void }
+  telegramStartQrLogin: { args: [keys?: TelegramApiKeys]; result: void }
   /** Accepts the login code Telegram sent. Stays awaiting when it was wrong. */
   telegramSubmitCode: { args: [code: string]; result: void }
   /** Accepts the two-step-verification password. Stays awaiting when it was wrong. */

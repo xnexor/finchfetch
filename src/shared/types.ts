@@ -251,6 +251,12 @@ export interface TelegramCredentials {
   phone: string
 }
 
+/** The user's own api registration alone, as the first QR sign-in sends it. */
+export interface TelegramApiKeys {
+  apiId: number
+  apiHash: string
+}
+
 /** Where Telegram sign-in stands, as the login dialog shows it. Credentials are always the
  * user's own api_id/api_hash from my.telegram.org; FinchFetch bundles none. The api_hash
  * itself never crosses to the window. */

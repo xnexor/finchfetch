@@ -401,8 +401,8 @@ export function registerIpcHandlers(
   handle('telegramStartLogin', async (_event, credentials) => {
     await telegram.startLogin(credentials)
   })
-  handle('telegramStartQrLogin', async () => {
-    await telegram.startQrLogin()
+  handle('telegramStartQrLogin', async (_event, keys) => {
+    await telegram.startQrLogin(keys)
   })
   handle('telegramSubmitCode', async (_event, code) => {
     await telegram.submitCode(code)

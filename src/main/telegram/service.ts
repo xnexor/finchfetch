@@ -3,6 +3,7 @@ import { Api, TelegramClient } from 'telegram'
 import { LAYER } from 'telegram/tl/AllTLObjects'
 import { StringSession } from 'telegram/sessions'
 import { sendCode, signInUserWithQrCode } from 'telegram/client/auth'
+import { CustomFile } from 'telegram/client/uploads'
 import { computeCheck } from 'telegram/Password'
 import { FloodWaitError, FileMigrateError } from 'telegram/errors'
 import { strippedPhotoToJpg } from 'telegram/Utils'
@@ -36,8 +37,18 @@ import {
 } from '../../shared/telegramReaders'
 import type { TelegramFileSource } from '../download/telegramTransfer'
 import { TelegramFileError } from '../download/telegramTransfer'
+import {
+  buildSyncedLedger,
+  isLedgerSyncFileName,
+  LEDGER_SYNC_FILE_NAME,
+  listTelegramLedger,
+  mergeTelegramLedgerEntries,
+  parseSyncedLedger,
+  syncedEntriesAsLedger
+} from '../download/history'
 import type {
   ProxyConfig,
+  TelegramApiKeys,
   TelegramAuthState,
   TelegramCredentials,
   TelegramMediaItem,
@@ -483,7 +494,9 @@ export interface TelegramServiceApi {
   setReaderCount(count: TelegramReaderCount): void
   restore(): Promise<void>
   startLogin(credentials: TelegramCredentials): Promise<void>
-  startQrLogin(): Promise<void>
+  startQrLogin(keys?: TelegramApiKeys): Promise<void>
+  /** Merges the ledger copy in Saved Messages with the local one and writes it back. */
+  syncLedger(): Promise<void>
   submitCode(code: string): Promise<void>
   submitPassword(password: string): Promise<void>
   logout(): Promise<void>
@@ -753,6 +766,7 @@ export class TelegramService implements TelegramServiceApi {
         userName: userNameOf(me)
       }
       this.diag('session-restored')
+      void this.syncLedger()
     } catch (error) {
       if (epoch !== this.authEpoch) return
       // Never leave the failed client orphaned and auto-reconnecting beside
@@ -892,13 +906,29 @@ export class TelegramService implements TelegramServiceApi {
    * rotates) until the user scans one from Settings → Devices. Needs the user's
    * own credentials from an earlier sign-in. A two-step-verification
    * account moves the dialog on to its password step after the scan. */
-  async startQrLogin(): Promise<void> {
+  async startQrLogin(keys?: TelegramApiKeys): Promise<void> {
     this.cancelRestoreRetry()
     this.authEpoch += 1
     this.qrAbort?.abort()
-    const credentials = this.usingOwnKeys ? this.credentials : undefined
+    let credentials = this.usingOwnKeys ? this.credentials : undefined
+    if (keys) {
+      const apiId = Math.floor(Number(keys.apiId))
+      const apiHash = keys.apiHash.trim()
+      if (!Number.isSafeInteger(apiId) || apiId <= 0)
+        throw new Error('Enter the api_id from my.telegram.org.')
+      if (!apiHash) throw new Error('Enter the api_hash from my.telegram.org.')
+      credentials = { apiId, apiHash, phone: credentials?.phone ?? '' }
+      this.usingOwnKeys = true
+      this.credentials = credentials
+      // Stored before the scan, so QR works from now on even if this attempt
+      // is abandoned; the hash itself never leaves main.
+      await saveStore({
+        credentials: seal(JSON.stringify(credentials)),
+        ownKeys: true
+      }).catch(() => {})
+    }
     if (!credentials) {
-      throw new Error('Enter your own api_id/api_hash once and the QR works from the next launch.')
+      throw new Error('Enter your own api_id/api_hash once and the QR works from then on.')
     }
     this.credentials = credentials
     const abort = new AbortController()
@@ -1062,6 +1092,7 @@ export class TelegramService implements TelegramServiceApi {
       ownKeys: this.usingOwnKeys === true || undefined
     })
     this.onChange?.(this.authState())
+    void this.syncLedger()
   }
 
   /** Signs out and forgets everything stored. Downloads under way fail with "signed out". */
@@ -1167,6 +1198,58 @@ export class TelegramService implements TelegramServiceApi {
     }
   }
 
+  private ledgerSyncFlight: Promise<void> | undefined
+
+  /** The download ledger travels with the Telegram account: a synced copy lives
+   * as a document in the user's own Saved Messages. Reading it merges its
+   * records into the local permanent ledger (only when it belongs to the
+   * signed-in user), then the merged ledger is written back, so a fresh
+   * install recognises everything downloaded before and never repeats it.
+   * Best-effort: offline or a corrupt copy leaves the local ledger untouched
+   * and the next sign-in or finished download tries again. */
+  async syncLedger(): Promise<void> {
+    if (!this.auth.signedIn) return
+    this.ledgerSyncFlight ??= this.syncLedgerOnce()
+      .catch((error) => reportFailure('telegram', error))
+      .finally(() => {
+        this.ledgerSyncFlight = undefined
+      })
+    return this.ledgerSyncFlight
+  }
+
+  private async syncLedgerOnce(): Promise<void> {
+    const client = await this.ready()
+    const me = await raceSignal(client.getMe(), AbortSignal.timeout(15_000))
+    const userId = String((me as { id: { toString(): string } }).id.toString())
+    const found = await client.getMessages('me', { search: LEDGER_SYNC_FILE_NAME, limit: 20 })
+    let existingId: number | undefined
+    for (const message of found) {
+      if (!message.media) continue
+      const described = describeMedia(message.id, message.media)
+      if (!described || !isLedgerSyncFileName(described.fileName)) continue
+      existingId = message.id
+      const bytes = await client.downloadMedia(message, {})
+      if (Buffer.isBuffer(bytes)) {
+        const synced = parseSyncedLedger(bytes.toString('utf-8'), userId)
+        if (synced) await mergeTelegramLedgerEntries(syncedEntriesAsLedger(synced.entries))
+      }
+      break
+    }
+    const payload = Buffer.from(
+      JSON.stringify(buildSyncedLedger(userId, await listTelegramLedger())),
+      'utf-8'
+    )
+    const file = new CustomFile(LEDGER_SYNC_FILE_NAME, payload.length, '', payload)
+    if (existingId !== undefined) {
+      await client.editMessage('me', { message: existingId, file })
+    } else {
+      await client.sendFile('me', {
+        file,
+        caption: 'FinchFetch download ledger — travels with your account.'
+      })
+    }
+  }
+
   /** One page of Saved Messages media, newest first; `offsetId` asks for older ones. */
   async listMediaPage(offsetId?: number, limit?: number): Promise<TelegramMediaPage> {
     const client = await this.ready()
@@ -1193,7 +1276,7 @@ export class TelegramService implements TelegramServiceApi {
     for (const message of messages) {
       if (!message.media) continue
       const described = describeMedia(message.id, message.media)
-      if (!described) continue
+      if (!described || isLedgerSyncFileName(described.fileName)) continue
       const { media, ...item } = described
       items.push({
         ...item,

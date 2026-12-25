@@ -363,3 +363,120 @@ async function seedTelegramLedgerOnce(destinationDir: string): Promise<TelegramD
   }
   return reported.map((entry) => ({ ...entry, kind: 'telegram' as const }))
 }
+
+/** The synced copy of the ledger that travels with the Telegram account, kept as a
+ * document in the user's own Saved Messages. It carries only what duplicate
+ * detection needs — never a local path, message content or any credential. */
+export const LEDGER_SYNC_FILE_NAME = 'finchfetch-ledger-v1.json'
+
+export interface SyncedLedgerEntry {
+  url: string
+  fileId?: string
+  fileName: string
+  totalBytes: number
+  completedAt: number
+}
+
+export interface SyncedLedger {
+  version: 1
+  userId: string
+  updatedAt: number
+  entries: SyncedLedgerEntry[]
+}
+
+export function isLedgerSyncFileName(fileName: string): boolean {
+  return fileName === LEDGER_SYNC_FILE_NAME
+}
+
+function ledgerIdentity(entry: {
+  url: string
+  fileId?: string
+  fileName: string
+  totalBytes: number
+}): string {
+  return entry.fileId
+    ? `file:${entry.fileId}`
+    : `url:${entry.url}|${entry.fileName}|${entry.totalBytes}`
+}
+
+/** Merges records into the permanent ledger in one write; nothing is ever removed. */
+export async function mergeTelegramLedgerEntries(
+  incoming: TelegramLedgerEntry[]
+): Promise<TelegramLedgerEntry[]> {
+  if (incoming.length === 0) return listTelegramLedger()
+  invalidateSeedCache()
+  await preserveCorruptLedger()
+  let merged: TelegramLedgerEntry[] = []
+  await updateJson(ledgerPath(), (raw) => {
+    const kept: unknown[] = Array.isArray(raw) ? [...raw] : []
+    const known = new Set(kept.filter(isLedgerEntry).map(ledgerIdentity))
+    for (const entry of incoming) {
+      if (entry.unfinished) continue
+      const identity = ledgerIdentity(entry)
+      if (known.has(identity)) continue
+      known.add(identity)
+      kept.push(entry)
+    }
+    merged = kept.filter(isLedgerEntry)
+    return kept
+  }).finally(invalidateSeedCache)
+  return merged
+}
+
+export function buildSyncedLedger(userId: string, entries: TelegramLedgerEntry[]): SyncedLedger {
+  const seen = new Set<string>()
+  const synced: SyncedLedgerEntry[] = []
+  for (const entry of entries) {
+    if (entry.unfinished) continue
+    const identity = ledgerIdentity(entry)
+    if (seen.has(identity)) continue
+    seen.add(identity)
+    synced.push({
+      url: entry.url,
+      ...(entry.fileId ? { fileId: entry.fileId } : {}),
+      fileName: entry.fileName,
+      totalBytes: entry.totalBytes,
+      completedAt: entry.completedAt
+    })
+  }
+  return { version: 1, userId, updatedAt: Date.now(), entries: synced }
+}
+
+/** Parses a synced ledger document; anything malformed or another user's is refused. */
+export function parseSyncedLedger(raw: string, expectedUserId: string): SyncedLedger | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<SyncedLedger>
+    if (parsed.version !== 1 || parsed.userId !== expectedUserId || !Array.isArray(parsed.entries))
+      return null
+    const entries = parsed.entries.filter(
+      (entry): entry is SyncedLedgerEntry =>
+        isRecord(entry) &&
+        typeof entry.url === 'string' &&
+        (entry.fileId === undefined || typeof entry.fileId === 'string') &&
+        typeof entry.fileName === 'string' &&
+        typeof entry.totalBytes === 'number' &&
+        typeof entry.completedAt === 'number'
+    )
+    return {
+      version: 1,
+      userId: expectedUserId,
+      updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
+      entries
+    }
+  } catch {
+    return null
+  }
+}
+
+export function syncedEntriesAsLedger(entries: SyncedLedgerEntry[]): TelegramLedgerEntry[] {
+  return entries.map((entry) => ({
+    url: entry.url,
+    fileId: entry.fileId,
+    fileName: entry.fileName,
+    totalBytes: entry.totalBytes,
+    bytesDownloaded: entry.totalBytes,
+    destinationPath: '',
+    completedAt: entry.completedAt,
+    seeded: true
+  }))
+}

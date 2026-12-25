@@ -1124,7 +1124,9 @@ export class DownloadManager {
         bytesDownloaded: entry.bytesDownloaded,
         destinationPath: entry.destinationPath,
         completedAt: entry.completedAt ?? Date.now()
-      }).catch((error) => reportFailure('publish', error))
+      })
+        .then(() => this.telegram.syncLedger())
+        .catch((error) => reportFailure('publish', error))
     }
     try {
       await addToHistory(structuredClone(entry))

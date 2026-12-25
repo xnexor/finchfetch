@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.0.1
+
+- QR sign-in from the first launch: enter your own `api_id`/`api_hash` once,
+  they are stored on this computer, and the QR code works immediately and on
+  every later sign-in. No phone code needed.
+- The download ledger now travels with your Telegram account: a synced copy
+  (`finchfetch-ledger-v1.json`, file names/sizes/dates only — no local paths
+  or credentials) lives in your own Saved Messages, is merged on sign-in and
+  updated after each finished download, so a fresh install never downloads
+  the same file twice.
+- An earlier install's ledger found beside FinchFetch in app-data is merged
+  into the current one, and its proxy adopted when the current settings
+  still hold the untouched default.
+
 ## v1.0.0
 
 First public release of FinchFetch, a desktop download manager based on

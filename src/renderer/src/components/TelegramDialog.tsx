@@ -189,9 +189,12 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
     void work().finally(() => setBusy(false))
   }
 
+  const freshKeys = useRef<{ apiId: number; apiHash: string } | undefined>(undefined)
   const startQr = useCallback((): void => {
     // Failures arrive as state pushes from main; the dialog just shows them.
-    void window.finchFetch.telegramStartQrLogin().catch(() => {})
+    const keys = freshKeys.current
+    freshKeys.current = undefined
+    void window.finchFetch.telegramStartQrLogin(keys).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -333,7 +336,8 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
         <p className="text-[12.5px] leading-[1.5]">
           FinchFetch needs an <span className="font-medium">api_id</span> and{' '}
           <span className="font-medium">api_hash</span> of your own: create an app at
-          my.telegram.org → API development tools, and enter them here with your phone number.
+          my.telegram.org → API development tools. Enter them once: they are stored on this
+          computer, and QR sign-in works from then on.
         </p>
       ) : (
         <p className="text-[12.5px] leading-[1.5]">
@@ -401,6 +405,19 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
       {canQr && (
         <Button type="button" variant="ghost" size="xs" onClick={() => setMode('qr')}>
           Use the QR code instead
+        </Button>
+      )}
+      {!canQr && needsApiFields && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || !apiId || !apiHash}
+          onClick={() => {
+            freshKeys.current = { apiId: Number(apiId), apiHash }
+            setMode('qr')
+          }}
+        >
+          Save keys and sign in with QR
         </Button>
       )}
     </form>

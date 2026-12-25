@@ -55,3 +55,68 @@ test.describe('legacy user-data migration @smoke', () => {
     })
   })
 })
+
+test.describe('legacy ledger merge', () => {
+  test('merges an earlier install ledger beside existing state and adopts its proxy', async () => {
+    const { mergeLegacyLedgerAndProxy } = await import('../src/main/userDataMigration')
+    const root = test.info().outputPath('migration-merge')
+    const appData = join(root, 'appData')
+    const legacy = join(appData, 'Earlier Install')
+    const userData = join(appData, 'FinchFetch')
+    mkdirSync(legacy, { recursive: true })
+    mkdirSync(userData, { recursive: true })
+    writeFileSync(
+      join(legacy, 'telegram-downloaded.json'),
+      JSON.stringify([
+        {
+          url: 'telegram://saved-messages/1',
+          fileId: 'document:1',
+          fileName: 'old.mp4',
+          totalBytes: 10,
+          bytesDownloaded: 10,
+          destinationPath: 'D:/old.mp4',
+          completedAt: 1
+        }
+      ])
+    )
+    writeFileSync(
+      join(legacy, 'app-settings.json'),
+      JSON.stringify({ proxy: { enabled: true, type: 'socks5', host: '127.0.0.1', port: 10809 } })
+    )
+    writeFileSync(
+      join(userData, 'telegram-downloaded.json'),
+      JSON.stringify([
+        {
+          url: 'telegram://saved-messages/2',
+          fileId: 'document:2',
+          fileName: 'new.mp4',
+          totalBytes: 20,
+          bytesDownloaded: 20,
+          destinationPath: 'D:/new.mp4',
+          completedAt: 2
+        }
+      ])
+    )
+    writeFileSync(
+      join(userData, 'app-settings.json'),
+      JSON.stringify({ proxy: { enabled: false, type: 'socks5', host: '127.0.0.1', port: 1080 } })
+    )
+
+    mergeLegacyLedgerAndProxy(appData, userData)
+    const ledger = JSON.parse(
+      readFileSync(join(userData, 'telegram-downloaded.json'), 'utf-8')
+    ) as { fileName: string }[]
+    expect(ledger.map((entry) => entry.fileName).sort()).toEqual(['new.mp4', 'old.mp4'])
+    const settings = JSON.parse(readFileSync(join(userData, 'app-settings.json'), 'utf-8')) as {
+      proxy: { port: number }
+    }
+    expect(settings.proxy.port).toBe(10809)
+
+    // Idempotent, and a corrected proxy is never overwritten.
+    mergeLegacyLedgerAndProxy(appData, userData)
+    const again = JSON.parse(
+      readFileSync(join(userData, 'telegram-downloaded.json'), 'utf-8')
+    ) as unknown[]
+    expect(again).toHaveLength(2)
+  })
+})

@@ -7,6 +7,7 @@ import type {
   InitialState,
   MagnetCheckStatus,
   NetworkInterfaceInfo,
+  TelegramApiKeys,
   TelegramAuthState,
   TelegramCredentials,
   UpdateState,
@@ -86,7 +87,7 @@ const finchFetchApi = {
   telegramRestore: () => invoke('telegramRestore'),
   telegramStartLogin: (credentials: TelegramCredentials) =>
     invoke('telegramStartLogin', credentials),
-  telegramStartQrLogin: () => invoke('telegramStartQrLogin'),
+  telegramStartQrLogin: (keys?: TelegramApiKeys) => invoke('telegramStartQrLogin', keys),
   telegramSubmitCode: (code: string) => invoke('telegramSubmitCode', code),
   telegramSubmitPassword: (password: string) => invoke('telegramSubmitPassword', password),
   telegramLogout: () => invoke('telegramLogout'),
