@@ -775,6 +775,7 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
           <span className="font-mono text-[11px] leading-none text-muted-foreground">
             {newItems.length > 0 &&
               `${newItems.length} new ${newItems.length === 1 ? 'item' : 'items'}`}
+            {downloadedIds.size > 0 && ` · ${downloadedIds.size} already downloaded`}
           </span>
           <label className="flex items-center gap-2 text-[12px] font-medium">
             <Checkbox

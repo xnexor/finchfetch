@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.3
+
+- Saved Messages now shows how many items are already downloaded beside the
+  new count, so a migrated ledger's effect is visible at a glance. Name-and-size
+  duplicate matching is case-insensitive, matching the destination filesystem.
+
 ## v1.0.2
 
 - If the synced ledger document is deleted from Saved Messages, FinchFetch

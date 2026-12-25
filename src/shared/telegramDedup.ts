@@ -34,11 +34,14 @@ export function telegramIdentityKeys(identity: TelegramIdentity): string[] {
   if (identity.url) keys.push(`url:${identity.url}`)
   const size = identity.totalBytes > 0 ? identity.totalBytes : (identity.bytesDownloaded ?? 0)
   if (size > 0) {
-    keys.push(`name-size:${identity.fileName}\0${size}`)
+    // Case-insensitive: the destination folder may live on a case-insensitive
+    // filesystem, and a ledger record's name came from that folder.
+    keys.push(`name-size:${identity.fileName.toLowerCase()}\0${size}`)
     const canonical = canonicalName(identity.fileName)
-    if (canonical !== identity.fileName) keys.push(`name-size:${canonical}\0${size}`)
+    if (canonical !== identity.fileName) keys.push(`name-size:${canonical.toLowerCase()}\0${size}`)
   }
-  if (/^photo_\d+\.jpg$/i.test(identity.fileName)) keys.push(`photo-name:${identity.fileName}`)
+  if (/^photo_\d+\.jpg$/i.test(identity.fileName))
+    keys.push(`photo-name:${identity.fileName.toLowerCase()}`)
   return keys
 }
 

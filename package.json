@@ -1,6 +1,6 @@
 {
   "name": "finchfetch",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "FinchFetch — a desktop download manager with Telegram Saved Messages, a permanent download ledger and a one-at-a-time queue",
   "main": "./out/main/index.js",
   "author": "FinchFetch contributors",
