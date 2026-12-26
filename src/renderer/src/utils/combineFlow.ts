@@ -26,9 +26,11 @@ export const CONTRIBUTING_FLOOR_BYTES_PER_SEC = 32 * 1024
  * stream, doesn't mark a change every few seconds. */
 export const SUSTAIN_MS = 2500
 
-// A network's speed is averaged over the last few seconds (SPEED_WINDOW_MS, 3 s, in the main
-// process), so one that stops winds down to nothing over about that long. What it carried before
-// it began to stop is read from this far back before its speed fell below the floor...
+// A network's speed is averaged over SPEED_WINDOW_MS (10 s, in the main process), so one that
+// stops keeps a fading speed long after its last byte. Carrying therefore also requires a
+// connection fetching right now (`active`), or a drop would only be marked once that average
+// finally fell below the floor. What it carried before it began to stop is read from this far
+// back before it stopped...
 const DROP_LOOKBACK_MS = 2 * SUSTAIN_MS
 // ...and so its speeds are kept for this long: that look-back, plus the SUSTAIN_MS it takes to
 // confirm the drop, plus a little.
@@ -100,7 +102,12 @@ export function trackFlow(
   samples: readonly FlowSample[],
   now: number
 ): { tracker: FlowTracker; changes: FlowChange[] } {
-  const total = samples.reduce((sum, sample) => sum + Math.max(0, sample.speedBytesPerSec), 0)
+  // Only fetching networks count toward the total: a stopped one's fading average would
+  // otherwise keep taking a share of it for seconds after its last byte.
+  const total = samples.reduce(
+    (sum, sample) => sum + (sample.active ? Math.max(0, sample.speedBytesPerSec) : 0),
+    0
+  )
   const changes: FlowChange[] = []
   const networks: Record<string, NetworkFlow> = {}
 
@@ -110,7 +117,7 @@ export function trackFlow(
       ...(before?.recent ?? []).filter((entry) => now - entry.at < RECENT_MS),
       { at: now, speed: sample.speedBytesPerSec }
     ]
-    const carrying = sample.speedBytesPerSec >= CONTRIBUTING_FLOOR_BYTES_PER_SEC
+    const carrying = sample.active && sample.speedBytesPerSec >= CONTRIBUTING_FLOOR_BYTES_PER_SEC
     const step = flowStep(
       total > 0 ? sample.speedBytesPerSec / total : 0,
       sample.active,
@@ -165,6 +172,7 @@ export function trackFlow(
       const stillCarried = others.some(
         (other) =>
           previous.networks[other.id]?.contributing === true &&
+          other.active &&
           other.speedBytesPerSec >= CONTRIBUTING_FLOOR_BYTES_PER_SEC
       )
       // What it carried before it began to stop: a network switched off winds down over a few

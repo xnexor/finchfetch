@@ -227,7 +227,11 @@ export const DownloadingScreen = memo(function DownloadingScreen({
   // moment one joins or drops out is marked (see useCombineFlow). Its steps lag the speeds by an
   // update at most; until it has one, a network's step comes straight from its share.
   const flow = useCombineFlow(download.id)
-  const groupsSpeed = groups.reduce((sum, group) => sum + group.speedBytesPerSec, 0)
+  // A stopped network's speed is a fading average, not bytes moving now: it takes no share.
+  const groupsSpeed = groups.reduce(
+    (sum, group) => sum + (networkActive(group) ? group.speedBytesPerSec : 0),
+    0
+  )
   const changedVisual = flow.change
     ? visuals[groups.findIndex((group) => group.id === flow.change?.networkId)]
     : undefined
@@ -288,12 +292,13 @@ export const DownloadingScreen = memo(function DownloadingScreen({
           <CombineDiagram
             networks={groups.map((group, index) => {
               const active = networkActive(group)
-              const share = !isPaused && groupsSpeed > 0 ? group.speedBytesPerSec / groupsSpeed : 0
+              const share =
+                !isPaused && active && groupsSpeed > 0 ? group.speedBytesPerSec / groupsSpeed : 0
               return {
                 id: group.id,
                 solid: visuals[index].solid,
                 label: visuals[index].name,
-                speedBytesPerSec: isPaused ? 0 : group.speedBytesPerSec,
+                speedBytesPerSec: isPaused || !active ? 0 : group.speedBytesPerSec,
                 active,
                 share,
                 step: flow.steps[group.id] ?? flowStep(share, active)

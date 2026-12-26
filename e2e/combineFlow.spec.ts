@@ -18,8 +18,9 @@ const MiB = 1024 ** 2
  * 200 ms, UI_UPDATE_MS in the main process), so each change lands on the exact time it's due. */
 const UPDATE_MS = 100
 
-/** Speeds by network id at one moment; a network left out isn't in play. */
-type Speeds = Record<string, number>
+/** Speeds by network id at one moment; a network left out isn't in play. The object form
+ * says whether a connection is fetching, for a speed still fading after one stopped. */
+type Speeds = Record<string, number | { speed: number; active: boolean }>
 
 /** Feeds `timeline` to the tracker one update at a time, as the screen would, and returns every
  * change it marked with when. Each entry holds from its time until the next entry's. */
@@ -31,11 +32,11 @@ function run(
   const changes: (FlowChange & { at: number })[] = []
   for (let now = 0; now <= untilMs; now += UPDATE_MS) {
     const speeds = timeline.findLast(([at]) => at <= now)?.[1] ?? {}
-    const samples: FlowSample[] = Object.entries(speeds).map(([id, speedBytesPerSec]) => ({
-      id,
-      speedBytesPerSec,
-      active: speedBytesPerSec > 0
-    }))
+    const samples: FlowSample[] = Object.entries(speeds).map(([id, entry]) =>
+      typeof entry === 'number'
+        ? { id, speedBytesPerSec: entry, active: entry > 0 }
+        : { id, speedBytesPerSec: entry.speed, active: entry.active }
+    )
     const result = trackFlow(tracker, samples, now)
     tracker = result.tracker
     changes.push(...result.changes.map((change) => ({ ...change, at: now })))
@@ -120,6 +121,23 @@ test.describe('combine diagram flow @smoke', () => {
     )
     expect(changes).toEqual([
       { networkId: 'b', change: 'dropped', bytesPerSec: 1.2 * MiB, at: 10_800 + SUSTAIN_MS }
+    ])
+  })
+
+  test('a switched-off network drops out while its averaged speed is still fading', () => {
+    // The speed is a 10 s average: after b is switched off at 8 s it keeps reporting a
+    // fading speed well above the floor, but nothing is fetching on it any more. The drop
+    // is marked from the switch-off, not from the average finally reaching the floor.
+    const changes = run(
+      [
+        [0, { a: 2 * MiB, b: 1 * MiB }],
+        [8000, { a: 2 * MiB, b: { speed: 0.9 * MiB, active: false } }],
+        [12_000, { a: 2 * MiB, b: { speed: 0.5 * MiB, active: false } }]
+      ],
+      15_000
+    )
+    expect(changes).toEqual([
+      { networkId: 'b', change: 'dropped', bytesPerSec: 1 * MiB, at: 8000 + SUSTAIN_MS }
     ])
   })
 
