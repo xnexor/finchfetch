@@ -212,9 +212,13 @@ test.describe('getting a torrent in', () => {
       await link.fill(`magnet:?xt=urn:btih:${torrent.infoHash}&dn=late`)
       await expect(finchfetch.page.getByText('No peers found yet, still looking…')).toBeVisible()
 
+      // The isolated node has no routing table, so announce() records the seeder in its own
+      // peer list (the `host` above) and then fails trying to tell other nodes about it.
+      // That local record is exactly what FinchFetch's next get_peers reads, so only that
+      // one error is expected; anything else is a real failure.
       await new Promise<void>((resolve, reject) =>
         node.announce(torrent.infoHash, seeder.address().port, (error) =>
-          error ? reject(error) : resolve()
+          error && error.message !== 'No nodes to query' ? reject(error) : resolve()
         )
       )
 

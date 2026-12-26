@@ -152,6 +152,10 @@ test('showing a file that has moved says so in a dialog, not on the page', async
   })
   const showIn = page.getByRole('menuitem', { name: /^Show in/ })
   await expect(showIn).toBeVisible()
+  // The right-click focused the window, which lists history again; let that listing land
+  // while the file is still there, or it can return after the move and take the menu item
+  // away before the click. A listing asked for now is answered after the focus one.
+  await finchfetch.api.listHistory()
   // The window hasn't been told yet, so the menu still offers it.
   await rename(complete.destinationPath, `${complete.destinationPath}.moved`)
   try {
