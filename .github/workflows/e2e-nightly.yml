@@ -11,6 +11,8 @@ on:
       chaos_runs:
         description: Random chaos sequences to try
         default: '50'
+  push:
+    branches: [e2e-run]
 
 permissions:
   contents: read
