@@ -10,5 +10,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list'
+  // The github reporter turns each failure into a check annotation, so which test failed is
+  // readable from the run page and the public API without downloading the report artifact.
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list'
 })
