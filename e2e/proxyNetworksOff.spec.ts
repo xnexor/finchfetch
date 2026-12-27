@@ -208,13 +208,20 @@ test.describe('proxy on, all networks off @smoke', () => {
 
       const openSavedMessages = async (): Promise<void> => {
         await finchfetch.page.getByRole('button', { name: 'Telegram' }).first().click()
-        if (await finchfetch.page.locator('#tg-api-id').isVisible()) {
-          await finchfetch.page.locator('#tg-api-id').fill('12345')
+        // The dialog first shows "Checking Telegram…" while it asks main for
+        // the auth state, so an immediate isVisible() can miss the sign-in
+        // form entirely on a loaded runner and wait forever for a list that
+        // never comes. Wait for whichever state actually arrives.
+        const apiId = finchfetch.page.locator('#tg-api-id')
+        const list = finchfetch.page.getByRole('group', { name: 'Saved Messages media' })
+        await expect(apiId.or(list).first()).toBeVisible({ timeout: 30_000 })
+        if (await apiId.isVisible()) {
+          await apiId.fill('12345')
           await finchfetch.page.locator('#tg-api-hash').fill('fake-hash')
           await finchfetch.page.locator('#tg-phone').fill('+1 555 010 1234')
           await finchfetch.page.getByRole('button', { name: 'Send code' }).click()
         }
-        await finchfetch.page.getByRole('group', { name: 'Saved Messages media' }).waitFor()
+        await list.waitFor()
       }
       await openSavedMessages()
       await finchfetch.page.getByText('clip.mp4').click()

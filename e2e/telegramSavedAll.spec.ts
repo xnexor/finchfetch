@@ -36,8 +36,18 @@ async function seedFinished(finchfetch: FinchFetchApp, from: number, to: number)
 
 async function openBrowser(finchfetch: FinchFetchApp): Promise<void> {
   await finchfetch.page.getByRole('button', { name: 'Telegram' }).first().click()
+  // The dialog first shows "Checking Telegram…" while it asks main for the
+  // auth state, so an immediate isVisible() can miss the sign-in form
+  // entirely on a loaded runner. Wait for whichever state actually arrives.
   const apiId = finchfetch.page.locator('#tg-api-id')
-  if (await apiId.isVisible().catch(() => false)) {
+  const list = finchfetch.page.getByRole('group', { name: 'Saved Messages media' })
+  // Signed in with nothing new renders no list at all, and a scan in flight
+  // may not have produced one yet either — both are settled states too.
+  const settled = finchfetch.page.getByText(
+    /No new media in Saved Messages|Scanning Saved Messages/
+  )
+  await expect(apiId.or(list).or(settled).first()).toBeVisible({ timeout: 30_000 })
+  if (await apiId.isVisible()) {
     await apiId.fill('12345')
     await finchfetch.page.locator('#tg-api-hash').fill('fake-hash')
     await finchfetch.page.locator('#tg-phone').fill('+1 555 010 1234')
