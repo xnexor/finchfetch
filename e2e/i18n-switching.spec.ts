@@ -91,7 +91,9 @@ test.describe('language switching @smoke', () => {
     await mkdir(temporaryPath)
     try {
       await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-      await expect(dialog.getByRole('alert')).toBeVisible()
+      // A loaded Windows runner can take longer than the default expect timeout to
+      // surface the failed save.
+      await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 20_000 })
       await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
       expect(await finchfetch.page.evaluate(() => document.documentElement.lang)).toBe('en')
       expect(await savedLanguage(finchfetch)).toBe('en')

@@ -64,10 +64,12 @@ test.describe('release artifact selection @smoke', () => {
       encoding: 'utf-8'
     })
     expect(files.status).toBe(0)
+    // The script prints one path per line; on Windows those lines end in CRLF and the
+    // paths themselves use backslashes.
     const listed = files.stdout
       .trim()
-      .split('\n')
-      .map((path) => path.split('/').at(-1))
+      .split(/\r?\n/)
+      .map((path) => path.split(/[\\/]/).at(-1))
     expect(listed.sort()).toEqual([...expected].sort())
 
     const notes = spawnSync(process.execPath, [script, 'v1.0.0'], { encoding: 'utf-8' })

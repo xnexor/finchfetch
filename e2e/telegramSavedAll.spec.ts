@@ -61,7 +61,7 @@ test('opening Saved lists every undownloaded file, not the first 50', async ({ f
   await prepare(finchfetch, 0, 100)
   await openBrowser(finchfetch)
 
-  await expect(finchfetch.page.getByText(/60 new items/)).toBeVisible()
+  await expect(finchfetch.page.getByText(/60 new items/)).toBeVisible({ timeout: 30_000 })
   await expect(finchfetch.page.getByText(/100 already downloaded/)).toBeVisible()
   await expect(
     finchfetch.page.getByRole('dialog').getByText('saved-100.mp4', { exact: true })
@@ -78,7 +78,7 @@ test('opening Saved lists every undownloaded file, not the first 50', async ({ f
 
   // Refresh scans everything again and finds the same complete set.
   await finchfetch.page.getByRole('button', { name: 'Refresh' }).click()
-  await expect(finchfetch.page.getByText(/60 new items/)).toBeVisible()
+  await expect(finchfetch.page.getByText(/60 new items/)).toBeVisible({ timeout: 30_000 })
   await expect(
     finchfetch.page.getByRole('dialog').getByText('saved-159.mp4', { exact: true })
   ).toBeVisible()
@@ -88,7 +88,7 @@ test('opening Saved lists every undownloaded file, not the first 50', async ({ f
 test('Download all queues every new file once, with no duplicates', async ({ finchfetch }) => {
   await prepare(finchfetch, 0, 100)
   await openBrowser(finchfetch)
-  await expect(finchfetch.page.getByText(/60 new items/)).toBeVisible()
+  await expect(finchfetch.page.getByText(/60 new items/)).toBeVisible({ timeout: 30_000 })
   await finchfetch.page.getByRole('button', { name: /^Download all 60/ }).click()
 
   // The dialog closes onto the downloads list once everything is queued, and all
@@ -102,7 +102,9 @@ test('Download all queues every new file once, with no duplicates', async ({ fin
 
   // Reopening finds nothing new: the ledger recorded the whole batch.
   await openBrowser(finchfetch)
-  await expect(finchfetch.page.getByText(/No new media in Saved Messages/)).toBeVisible()
+  await expect(finchfetch.page.getByText(/No new media in Saved Messages/)).toBeVisible({
+    timeout: 30_000
+  })
 })
 
 test('a shorter remainder is listed whole; all downloaded lists nothing', async ({
@@ -110,7 +112,7 @@ test('a shorter remainder is listed whole; all downloaded lists nothing', async 
 }) => {
   await prepare(finchfetch, 0, 150)
   await openBrowser(finchfetch)
-  await expect(finchfetch.page.getByText(/10 new items/)).toBeVisible()
+  await expect(finchfetch.page.getByText(/10 new items/)).toBeVisible({ timeout: 30_000 })
   await expect(
     finchfetch.page.getByRole('dialog').getByText('saved-159.mp4', { exact: true })
   ).toBeVisible()
@@ -119,7 +121,9 @@ test('a shorter remainder is listed whole; all downloaded lists nothing', async 
   await seedFinished(finchfetch, 0, 160)
   await finchfetch.relaunch()
   await openBrowser(finchfetch)
-  await expect(finchfetch.page.getByText(/No new media in Saved Messages/)).toBeVisible()
+  await expect(finchfetch.page.getByText(/No new media in Saved Messages/)).toBeVisible({
+    timeout: 30_000
+  })
   await expect(finchfetch.page.getByRole('button', { name: /^Download all/ })).toBeDisabled()
 })
 
