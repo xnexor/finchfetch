@@ -155,8 +155,12 @@ test('Start next while the schedule is closed starts that download first when it
   await clock(finchfetch, at(2, 0))
   expect(await started).toBe(2)
   for (const origin of origins) origin.release()
+  // One at a time, so the last in line waits for the other two as well —
+  // the default 5s poll is not enough for three downloads on a loaded runner.
   for (const id of ids)
-    await expect.poll(async () => (await finchfetch.byId(id))?.status).toBe('completed')
+    await expect
+      .poll(async () => (await finchfetch.byId(id))?.status, { timeout: 30_000 })
+      .toBe('completed')
 })
 
 test('the order Start next gives a scheduled queue survives a crash and restart', async ({
@@ -176,8 +180,12 @@ test('the order Start next gives a scheduled queue survives a crash and restart'
   await finchfetch.api.updateSettings({ downloadSchedule: { ...schedule, enabled: false } })
   expect(await started).toBe(2)
   for (const origin of origins) origin.release()
+  // One at a time, so the last in line waits for the other two as well —
+  // the default 5s poll is not enough for three downloads on a loaded runner.
   for (const id of ids)
-    await expect.poll(async () => (await finchfetch.byId(id))?.status).toBe('completed')
+    await expect
+      .poll(async () => (await finchfetch.byId(id))?.status, { timeout: 30_000 })
+      .toBe('completed')
 })
 
 test('the order Move down gives a scheduled queue survives a crash and restart', async ({
@@ -197,8 +205,12 @@ test('the order Move down gives a scheduled queue survives a crash and restart',
   await finchfetch.api.updateSettings({ downloadSchedule: { ...schedule, enabled: false } })
   expect(await started).toBe(1)
   for (const origin of origins) origin.release()
+  // One at a time, so the last in line waits for the other two as well —
+  // the default 5s poll is not enough for three downloads on a loaded runner.
   for (const id of ids)
-    await expect.poll(async () => (await finchfetch.byId(id))?.status).toBe('completed')
+    await expect
+      .poll(async () => (await finchfetch.byId(id))?.status, { timeout: 30_000 })
+      .toBe('completed')
 })
 
 async function openSchedule(finchfetch: FinchFetchApp): Promise<void> {
