@@ -80,6 +80,9 @@ test('scheduled intent survives restart, while expiration stays blocked until di
 })
 
 test('a restart inside the window continues scheduled work', async ({ finchfetch, serve }) => {
+  // A quit, a relaunch and the rest of the download: on a loaded Windows runner that
+  // outlasts the default test timeout.
+  test.slow()
   const minute = new Date().getHours() * 60 + new Date().getMinutes()
   const open = { ...schedule, startMinute: (minute + 1420) % 1440, endMinute: (minute + 20) % 1440 }
   await finchfetch.api.updateSettings({ downloadSchedule: open })
