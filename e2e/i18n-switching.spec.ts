@@ -84,15 +84,13 @@ test.describe('language switching @smoke', () => {
   }) => {
     const dialog = await chooseChinese(finchfetch)
     // Make the atomic settings write fail on every OS, without relying on permission bits.
-    const temporaryPath = join(
-      finchfetch.dirs.userData,
-      `app-settings.json.${finchfetch.electronApp.process().pid}.tmp`
-    )
+    // The temp name carries the main process's own pid, which is not necessarily the
+    // pid of the process Playwright launched (on Windows the two can differ).
+    const mainPid = await finchfetch.electronApp.evaluate(() => process.pid)
+    const temporaryPath = join(finchfetch.dirs.userData, `app-settings.json.${mainPid}.tmp`)
     await mkdir(temporaryPath)
     try {
       await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-      // A loaded Windows runner can take longer than the default expect timeout to
-      // surface the failed save.
       await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 20_000 })
       await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
       expect(await finchfetch.page.evaluate(() => document.documentElement.lang)).toBe('en')
