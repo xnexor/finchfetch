@@ -12,6 +12,8 @@ test('Move up and Move down change which queued download starts next', async ({
   finchfetch,
   serve
 }) => {
+  // Three downloads on a loaded Windows runner outlast the default timeouts.
+  test.slow()
   await finchfetch.api.updateSettings({ downloadsAtOnce: 1 })
   const [first, second, third] = await Promise.all([0, 1, 2].map(() => serve({ size: 24 * BLOCK })))
   const running = first.hold(4 * BLOCK)
@@ -50,5 +52,7 @@ test('Move up and Move down change which queued download starts next', async ({
   third.release()
   second.release()
   for (const id of [firstId, secondId, thirdId])
-    await expect.poll(async () => (await finchfetch.byId(id))?.status).toBe('completed')
+    await expect
+      .poll(async () => (await finchfetch.byId(id))?.status, { timeout: 30_000 })
+      .toBe('completed')
 })

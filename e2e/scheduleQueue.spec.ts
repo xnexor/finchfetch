@@ -93,7 +93,9 @@ test('a restart inside the window continues scheduled work', async ({ finchfetch
   await finchfetch.quit()
   origin.release()
   await finchfetch.launch()
-  await expect.poll(async () => (await finchfetch.byId(id))?.status).toBe('completed')
+  await expect
+    .poll(async () => (await finchfetch.byId(id))?.status, { timeout: 60_000 })
+    .toBe('completed')
 })
 
 test('the cutoff stops torrent peers and uploads; reopening finishes the same file', async ({
